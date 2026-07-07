@@ -87,9 +87,28 @@ export default defineConfig(({ mode }) => {
     server: {
       host: '0.0.0.0',
       allowedHosts: [
-        'pwa-aycoff.datagrid.co.in'
+        'pwa-aycoff.datagrid.co.in',
+        '.up.railway.app', // leading dot = allow every *.up.railway.app subdomain
       ],
       historyApiFallback: true,
+      proxy: {
+        '/fonts': {
+          target: fontsOrigin,
+          changeOrigin: true,
+        },
+      },
+    },
+    // Production build server (`vite preview`) — this is what should run on Railway
+    // so the precached PWA works offline. Railway injects the public port as $PORT.
+    // allowedHosts must be set here separately from `server` above (preview has its
+    // own host check).
+    preview: {
+      host: true,
+      port: Number(process.env.PORT) || 4173,
+      allowedHosts: [
+        'pwa-aycoff.datagrid.co.in',
+        '.up.railway.app',
+      ],
       proxy: {
         '/fonts': {
           target: fontsOrigin,
