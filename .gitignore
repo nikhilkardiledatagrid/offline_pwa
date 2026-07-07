@@ -18,9 +18,12 @@ testcases_report/
 # Environment files
 .env
 .env.development
-.env.production
 .env.local
 .env.*.local
+# NOTE: .env.production is intentionally committed so the Railway/Docker build
+# has the correct VITE_API_BASE_URL baked in without relying on Railway vars.
+# It contains only client-side, public-by-design values (the app token is
+# already shipped in the browser bundle). Do NOT put real secrets here.
 
 # Editor
 .vscode/*
