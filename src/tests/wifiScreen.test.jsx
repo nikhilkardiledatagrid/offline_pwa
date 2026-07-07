@@ -34,7 +34,14 @@ vi.mock('../core/api/pwaApiService', () => ({
     get:  vi.fn(),
     post: vi.fn(),
   },
-  safeFetch: vi.fn(),
+  queuedPost: vi.fn(),
+}))
+
+// WifiScreen loads networks through cacheAndFetch('wifi', …) (offline-first),
+// which returns the already-unwrapped configs array (or null when the device
+// has never been online). Mock it directly rather than the underlying fetch.
+vi.mock('../core/utils/offlineCache', () => ({
+  cacheAndFetch: vi.fn(),
 }))
 
 vi.mock('../core/utils/eventQueue', () => ({
@@ -50,7 +57,8 @@ vi.mock('../core/utils/timeoutManager', () => ({
   stopTimeout:  vi.fn(),
 }))
 
-import { pwaApiService, safeFetch } from '../core/api/pwaApiService'
+import { pwaApiService } from '../core/api/pwaApiService'
+import { cacheAndFetch } from '../core/utils/offlineCache'
 
 // ── Test store ────────────────────────────────────────────────────────────────
 const makeStore = () =>
@@ -81,8 +89,8 @@ beforeEach(() => {
 
 describe('loading state', () => {
   it('shows loading indicator while fetching', async () => {
-    // safeFetch never resolves (pending)
-    safeFetch.mockReturnValue(new Promise(() => {}))
+    // cacheAndFetch never resolves (pending)
+    cacheAndFetch.mockReturnValue(new Promise(() => {}))
 
     renderWifi()
 
@@ -94,7 +102,7 @@ describe('loading state', () => {
 
 describe('no-wifi state', () => {
   it('shows no-wifi message when venue has empty configs', async () => {
-    safeFetch.mockResolvedValue({ data: { data: [] } })
+    cacheAndFetch.mockResolvedValue([])
 
     renderWifi()
 
@@ -103,23 +111,23 @@ describe('no-wifi state', () => {
     })
   })
 
-  it('shows no-wifi when safeFetch returns null (network error)', async () => {
-    safeFetch.mockResolvedValue(null)
+  it('shows fetch-error when cacheAndFetch returns null (never been online)', async () => {
+    cacheAndFetch.mockResolvedValue(null)
 
     renderWifi()
 
     await waitFor(() => {
-      expect(screen.getByText(enWifi.no_wifi.title)).toBeInTheDocument()
+      expect(screen.getByText(enWifi.fetch_error.title)).toBeInTheDocument()
     })
   })
 
-  it('does not hang on the loading spinner when safeFetch rejects (stale navigator.onLine)', async () => {
+  it('does not hang on the loading spinner when cacheAndFetch rejects (stale navigator.onLine)', async () => {
     // Regression: navigator.onLine can be stale (e.g. Chrome reporting "online"
-    // while every real request fails), in which case safeFetch re-throws
+    // while every real request fails), in which case cacheAndFetch re-throws
     // instead of returning its null fallback. Before the fix, WifiScreen had
     // no catch around this call, so the rejection was unhandled and the
     // screen stayed on the loading spinner forever.
-    safeFetch.mockRejectedValue(Object.assign(new Error('Network Error'), { code: 'ERR_NETWORK' }))
+    cacheAndFetch.mockRejectedValue(Object.assign(new Error('Network Error'), { code: 'ERR_NETWORK' }))
 
     renderWifi()
 
@@ -133,7 +141,7 @@ describe('no-wifi state', () => {
 
 describe('guest info form', () => {
   beforeEach(() => {
-    safeFetch.mockResolvedValue({ data: { data: ONE_NETWORK } })
+    cacheAndFetch.mockResolvedValue(ONE_NETWORK)
   })
 
   it('renders form heading and fields after load', async () => {
@@ -362,7 +370,7 @@ describe('guest info form', () => {
 
 describe('wifi slider', () => {
   const goToSlider = async () => {
-    safeFetch.mockResolvedValue({ data: { data: TWO_NETWORKS } })
+    cacheAndFetch.mockResolvedValue(TWO_NETWORKS)
     pwaApiService.post.mockResolvedValue({ data: { success: true } })
 
     renderWifi()

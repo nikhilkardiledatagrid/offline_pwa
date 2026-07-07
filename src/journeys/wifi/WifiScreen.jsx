@@ -4,7 +4,8 @@ import { Wifi, Copy, Check } from 'lucide-react'
 import { motion } from 'framer-motion'
 import { QRCodeSVG } from 'qrcode.react'
 import { useTranslation } from '../../i18n/index'
-import { pwaApiService, safeFetch, queuedPost } from '../../core/api/pwaApiService'
+import { pwaApiService, queuedPost } from '../../core/api/pwaApiService'
+import { cacheAndFetch } from '../../core/utils/offlineCache'
 import { logEvent } from '../../core/utils/eventQueue'
 import { returnToIdle } from '../../core/utils/returnToIdle'
 import { restartSession } from '../../core/utils/sessionManager'
@@ -430,18 +431,21 @@ const WifiScreen = ({ onNavigate }) => {
     }
   }, [step, sessionId])
 
-  // ── Fetch WiFi configs on mount ────────────────────────────────────────────
-  // safeFetch() only returns its null fallback when navigator.onLine is false
-  // at call time — if that flag is stale (e.g. Chrome reporting "online" while
-  // the request still fails with ERR_NETWORK), it re-throws instead. Without
-  // this catch that rejection was unhandled and configs stayed null forever,
-  // leaving the screen stuck on the loading spinner.
+  // ── Fetch WiFi configs on mount (offline-first) ────────────────────────────
+  // cacheAndFetch() reads the same 'wifi' reference_cache key that App.jsx warms
+  // at boot: online it fetches fresh and overwrites the cache; offline it serves
+  // the last cached networks so the WiFi journey works with no connection. It
+  // returns null only when the device has never been online (nothing cached and
+  // nothing fetchable) — the sole case that shows the fetch-error state.
   useEffect(() => {
     const load = async () => {
       try {
-        const res = await safeFetch(() => pwaApiService.get('/pwa/wifi'), null)
-        if (res === null) { setFetchError(true); setConfigs([]); return }
-        setConfigs(res.data?.data ?? [])
+        const data = await cacheAndFetch('wifi', async () => {
+          const res = await pwaApiService.get('/pwa/wifi')
+          return res.data?.data ?? []
+        })
+        if (data === null) { setFetchError(true); setConfigs([]); return }
+        setConfigs(data)
       } catch {
         setFetchError(true)
         setConfigs([])

@@ -200,6 +200,18 @@ export default function App() {
       } catch {
         // Non-fatal — MenuScreen/CartScreen will retry their own fetch
       }
+
+      // WiFi prefetch — warm the 'wifi' cache key on the first online load so the
+      // WiFi journey works fully offline even if this guest never opens that tab.
+      // Reads the same key WifiScreen resolves via cacheAndFetch(); non-fatal.
+      try {
+        await cacheAndFetch('wifi', async () => {
+          const res = await pwaApiService.get('/pwa/wifi')
+          return res.data?.data ?? []
+        })
+      } catch {
+        // Non-fatal — WifiScreen will retry its own fetch
+      }
     }
 
     run()

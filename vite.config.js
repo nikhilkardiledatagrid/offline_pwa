@@ -30,7 +30,7 @@ export default defineConfig(({ mode }) => {
         devOptions: { enabled: true, navigateFallbackAllowlist: [/^\/.*$/] },
         manifest: false,
         workbox: {
-          globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2}'],
+          globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2,json}'],
           // vite-plugin-pwa's default NavigationRoute only allowlists the exact
           // root path "/" — any other app route (e.g. /wifi, /menu, /cart)
           // falls through to a real network request on a hard reload, so a
@@ -51,6 +51,32 @@ export default defineConfig(({ mode }) => {
               options: {
                 cacheName: MENU_IMAGES_CACHE_NAME,
                 expiration: { maxEntries: 300, maxAgeSeconds: 30 * 24 * 60 * 60 },
+                cacheableResponse: { statuses: [0, 200] },
+              },
+            },
+            // Google Fonts stylesheet (index.html loads Inter + Sora from the CDN).
+            // The CSS references the actual font files, so it must be cached too or
+            // the browser has no URLs to fetch the (separately cached) fonts from.
+            // StaleWhileRevalidate: instant offline, refreshed in the background online.
+            {
+              urlPattern: ({ url }) => url.origin === 'https://fonts.googleapis.com',
+              handler: 'StaleWhileRevalidate',
+              options: {
+                cacheName: 'google-fonts-stylesheets',
+                cacheableResponse: { statuses: [0, 200] },
+              },
+            },
+            // All font files: Google's gstatic CDN AND the same-origin venue fonts
+            // served at runtime from /fonts/*.ttf (fonts.css) — neither is part of
+            // the build, so they need a runtime rule rather than globPatterns.
+            // CacheFirst with a long TTL: fonts are immutable once fetched.
+            {
+              urlPattern: ({ request, url }) =>
+                request.destination === 'font' || url.origin === 'https://fonts.gstatic.com',
+              handler: 'CacheFirst',
+              options: {
+                cacheName: 'fonts-cache',
+                expiration: { maxEntries: 60, maxAgeSeconds: 365 * 24 * 60 * 60 },
                 cacheableResponse: { statuses: [0, 200] },
               },
             },
