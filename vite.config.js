@@ -105,6 +105,10 @@ export default defineConfig(({ mode }) => {
     preview: {
       host: true,
       port: Number(process.env.PORT) || 4173,
+      // Bind the exact $PORT Railway assigns, or fail loudly in the deploy logs.
+      // Without this, if the port is unavailable Vite silently picks another one
+      // that Railway can't reach → "Application failed to respond".
+      strictPort: true,
       allowedHosts: [
         'pwa-aycoff.datagrid.co.in',
         '.up.railway.app',
